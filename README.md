@@ -4,7 +4,9 @@
 
 A phishing URL classifier I had to break before I could trust it. The public dataset's labels were upside down and every legitimate URL in it started with `https://www.`. The model that ships is the one that still passes the leakage tests after those shortcuts were removed.
 
-**Live: https://phishguard.soloserver.xyz** (demo at `/`, API at `POST /predict`, health at `/healthz`). It runs as a Docker container on a home server behind a Cloudflare tunnel, at no cost. `make smoke-live` checks it: 7/7 passed on 2026-11-17 for build `0685bf8`. That covers 75/75 scores within 1e-6 of the local model, 25/25 held-out phishing URLs flagged and 1 of the Tranco top 50 flagged. Deploy, rollback and privacy notes: [docs/deploy.md](./docs/deploy.md).
+**Measured (served path).** ROC AUC 0.9942 on the test split (n=23537). False-positive rate 0.0154 at threshold 0.7 on the Tranco top-5000 benign-only probe (n=5000). Source: [`reports/url_onnx_2026-11-16.md`](reports/url_onnx_2026-11-16.md).
+
+**Live:** https://phishguard.soloserver.xyz (demo at `/`, API at `POST /predict`, health at `/healthz`).
 
 ## The leakage finding
 
@@ -12,20 +14,22 @@ PhiUSIIL (Kaggle, ~235k URLs) gives a URL-only LightGBM model AUC above 0.99 on 
 
 1. **Label polarity is inverted.** Raw `label=1` means legitimate. Obvious phishing URLs were scoring 0.0. Fixed in `src/phishguard/data/load.py::_normalize_phiusiil_label`, locked by `tests/test_label_polarity.py`.
 2. **100% of legitimate URLs are `https://www.*` and 0% carry a path.** The model was learning "has www, no path" instead of phishing. Fixed by canonicalizing (strip `www.`, normalize trailing slash) at both train and serve time, `tests/test_canonicalize.py`.
-3. **`has_https` carried 47.6% of model gain** before the fixes and still 34.9% after the first two. v0.2 drops `has_https`, `has_http` and the length features. Top feature gain fell to 27.16% and `tests/test_no_leakage.py` enforces a 50% single-feature cap and an 80% top-3 cap.
+3. **`has_https` is 34.91% of gain** after the label and canonicalization fixes (`reports/url_baseline_v0_1.txt`). v0.2 drops `has_https`, `has_http` and the length features. Top feature gain is `subdomain_depth` at 27.16% (`reports/url_baseline_v0_2.txt`). `tests/test_no_leakage.py` enforces a 50% single-feature cap and an 80% top-3 cap.
 
 Full write-up with before/after numbers: [LIMITATIONS.md](./LIMITATIONS.md).
 
 ## Evidence
 
+It runs as a Docker container on a home server behind a Cloudflare tunnel, at no cost. `make smoke-live` checks it: 7/7 passed on 2026-11-17 for build `0685bf8`. That covers 75/75 scores within 1e-6 of the local model, 25/25 held-out phishing URLs flagged and 1 of the Tranco top 50 flagged. Deploy, rollback and privacy notes: [docs/deploy.md](./docs/deploy.md).
+
 | Claim | Value | Source file |
 |---|---|---|
-| Test AUC, v0.2 production model | 0.9943 raw booster; 0.9942 through the served path (ONNX session + isotonic calibrator) | `reports/url_baseline_v0_2.txt` (re-trained 2026-11-03 with `make train-url-v0_2`, byte-identical report); `reports/url_onnx_2026-11-03.md`; `reports/evaluation_v0_2.md` |
+| Test AUC, v0.2 production model | 0.9943 raw booster; 0.9942 through the served path (ONNX session + isotonic calibrator) | `reports/url_baseline_v0_2.txt` (raw booster, re-trained 2026-11-03 with `make train-url-v0_2`, byte-identical report); served path `reports/url_onnx_2026-11-16.md` (same 0.9942 in `reports/url_onnx_2026-11-03.md` and `reports/evaluation_v0_2.md`) |
 | Test AP / F1 / calibrated Brier | 0.9948 / 0.9782 / 0.0157 | `reports/url_baseline_v0_2.txt` |
-| False-positive rate on Tranco top-5,000 (held out, never trained on), threshold 0.7 | 1.54% (2.52% at 0.5, 0.90% at 0.9), identical through the ONNX path | `reports/evaluation_v0_2.md`, `reports/url_onnx_2026-11-03.md`, `LIMITATIONS.md` |
-| Top feature gain after ablation | `subdomain_depth` 27.16%, top-3 57.9% | `reports/url_baseline_v0_2.txt` |
+| False-positive rate on the Tranco top-5000 benign-only probe, threshold 0.7 | 0.0154 (0.0252 at 0.5, 0.0090 at 0.9), identical through the ONNX path | `reports/url_onnx_2026-11-16.md` (same figures in `reports/url_onnx_2026-11-03.md` and `reports/evaluation_v0_2.md`); write-up in `LIMITATIONS.md` |
+| Top feature gain after ablation | `subdomain_depth` 27.16% | `reports/url_baseline_v0_2.txt` |
 | Tests | 64 test functions in `tests/` (74 cases with parametrization: 73 pass, 1 marked `known_fail` (xfail) on purpose for the leaky v0.1 model) | `grep -h "def test_" tests/*.py`; run with `make test` |
-| ONNX serving | `POST /predict` runs the URL model through `onnxruntime.InferenceSession`; max abs diff vs the native booster 8.9e-8 over all 23,537 test URLs and 5,000 Tranco URLs, zero rows above 1e-5 (re-exported 2026-11-16 with the same numbers) | `src/phishguard/serving/url_onnx.py`, `reports/url_onnx_2026-11-03.md`, `reports/url_onnx_2026-11-16.md`, `tests/test_onnx_serving.py` |
+| ONNX serving | `POST /predict` runs the URL model through `onnxruntime.InferenceSession`; max abs diff vs the native booster 8.886e-08 on the full test split (n=23537) and 8.865e-08 on the Tranco top-5000 probe (n=5000), 0 rows with diff > 1e-5 (re-exported 2026-11-16 with the same numbers) | `src/phishguard/serving/url_onnx.py`, `reports/url_onnx_2026-11-16.md` (same diffs in `reports/url_onnx_2026-11-03.md`), `tests/test_onnx_serving.py` |
 | Live deploy | 7/7 smoke checks against https://phishguard.soloserver.xyz: build commit, health, demo page, 422 on bad input, parity 75/75 within 1e-6, phish 25/25 flagged at 0.5, Tranco top 50 1/50 flagged (`apple-dns.net`) | `scripts/smoke_live.py`, `scripts/smoke_fixtures.json`, `docs/deploy.md` |
 | Leakage regression tests | `tests/test_no_leakage.py`, `tests/test_label_polarity.py`, `tests/test_canonicalize.py` | run on every commit by the `leakage-tests` pre-commit hook and in CI; model-dependent tests skip until `make train-url-v0_2` has produced artifacts |
 | Pre-commit gate | ruff, ruff-format, mypy (strict), yaml/toml checks, `leakage-tests` (pytest on the three leakage test files, always runs) | `.pre-commit-config.yaml`; verified by planting an inverted label and disabled `www.` stripping: `pre-commit run --all-files` exits 1 with `3 failed, 10 passed, 2 skipped` |
