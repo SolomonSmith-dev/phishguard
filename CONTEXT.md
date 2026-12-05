@@ -18,4 +18,6 @@ Multi-modal phishing URL detector (URL + HTML/DOM + screenshot) with FastAPI ser
 |----------|----------|----------|
 | CLAUDE | `CLAUDE.md` | Project contract |
 | Docs | `docs/` | Design notes |
+| Glossary | `GLOSSARY.md` | Domain language |
+| Decisions | `docs/adr/` | ADRs |
 | Graph | `graphify-out/` | God node: extract_url_features |
