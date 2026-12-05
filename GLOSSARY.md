@@ -41,5 +41,5 @@ One kind of input: the URL string, the page HTML, or the page screenshot.
 _Avoid_: Feature, channel, signal
 
 **Check record**:
-The stored fact that a host was scored.
-_Avoid_: Analytics event, raw URL log
+The stored fact that a host was scored. On the public service it lasts only until the service restarts.
+_Avoid_: Analytics event, raw URL log, audit log
