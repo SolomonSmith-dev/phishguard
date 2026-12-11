@@ -1,4 +1,4 @@
-.PHONY: setup data clean scrape build-multimodal train-url train-url-v0_2 export-url-onnx train-html train-img train-fusion train-all serve eval eval-v0_1 eval-v0_2 drift test lint format docker docker-up docker-down check-python deploy-home deploy-hf deploy-hf-stage docker-hf smoke-live smoke-fixtures
+.PHONY: setup data clean scrape build-multimodal train-url train-url-v0_2 export-url-onnx train-html train-img train-fusion train-all serve eval eval-v0_1 eval-v0_2 drift test lint format docker docker-up docker-down check-python deploy-home deploy-hf deploy-hf-stage docker-hf smoke-live smoke-fixtures capture-demo
 
 PYTHON := $(shell command -v python3.11 2>/dev/null || command -v python3.12 2>/dev/null || command -v python3.13 2>/dev/null || command -v python3 2>/dev/null)
 VENV := .venv

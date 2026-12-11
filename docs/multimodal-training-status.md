@@ -75,7 +75,7 @@ the model never trained on, with both classes, and the metric written to
   This is minutes of wall time per training run.
 - **CPU run (viable at small scale):** the scripts already fall back to CPU.
   EfficientNet-B0 at 224px on an M4 is a few minutes per epoch on a few
-  hundred images; DistilBERT over short HTML is a few GPUs-allowed minutes
+  hundred images; DistilBERT over short HTML is a few minutes
   per epoch or slower on CPU. A small corpus is CPU-trainable in under an
   hour; a large corpus is not. Set `data.image_size` down (e.g. 128) in
   `configs/screenshot_model.yaml` for a cheaper CPU smoke before a real run.
