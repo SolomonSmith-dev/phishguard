@@ -22,15 +22,18 @@ while IFS= read -r raw; do
   trimmed="${raw#"${raw%%[![:space:]]*}"}"
   [[ "$trimmed" == \#* ]] && continue
   line="${raw%%#*}"
-  [[ "$line" == *uses:* ]] || continue
-  rest="${line#*uses:}"
+  rest="${line#*uses*:}"
   rest="${rest#"${rest%%[![:space:]]*}"}"
   action="${rest%%[[:space:]]*}"
+  action="${action//\"/}"
+  action="${action//\'/}"
+  # A local action (./path) lives in this repo and has no ref to pin.
+  [[ "$action" == ./* ]] && continue
   ref="${action##*@}"
   if [[ "$action" != *@* || ! "$ref" =~ ^[0-9a-f]{40}$ ]]; then
     unpinned+="$raw"$'\n'
   fi
-done < <(grep -E 'uses:' "${files[@]}" || true)
+done < <(grep -h -E '^[[:space:]]*(-[[:space:]]+)?uses[[:space:]]*:' "${files[@]}" || true)
 if [[ -n "$unpinned" ]]; then
   echo "unpinned actions:"
   printf '%s' "$unpinned"
