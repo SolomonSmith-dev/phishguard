@@ -18,8 +18,10 @@ that must exist for each modality to appear:
     models/checkpoints/html_model.onnx
     models/checkpoints/screenshot_model.onnx
     models/checkpoints/fusion_model.pkl   (optional; without it, URL-only path)
-If only the URL checkpoint exists, the frame is drawn URL-only and the HTML and
-IMG panels say "not trained" instead of inventing a number.
+The script exits non-zero if neither the HTML nor the screenshot checkpoint
+exists. A modality the server did not score (no checkpoint, or no input sent
+for it) is drawn as "unavailable" instead of an invented number. Pass --html
+and --screenshot to send inputs for those modalities.
 """
 
 from __future__ import annotations
@@ -51,12 +53,14 @@ def check_trained() -> tuple[list[str], list[str]]:
     return present, absent
 
 
-def call_predict(url: str, server: str, screenshot_b64: str | None) -> dict:
+def call_predict(
+    url: str, server: str, screenshot_b64: str | None, html: str | None = None
+) -> dict:
     resp = httpx.post(
         f"{server.rstrip('/')}/predict",
         json={
             "url": url,
-            "html": None,
+            "html": html,
             "screenshot_b64": screenshot_b64,
         },
         timeout=30.0,
@@ -109,7 +113,7 @@ def draw_frame(result: dict, out: Path, url: str) -> None:
     # annotate missing modalities honestly
     for i, (_, p) in enumerate(shown):
         if p is None:
-            ax.text(i, 0.02, "not trained", ha="center", fontsize=9, color="#777777")
+            ax.text(i, 0.02, "unavailable", ha="center", fontsize=9, color="#777777")
         else:
             ax.text(i, p + 0.02, f"{p:.3f}", ha="center", fontsize=9)
 
@@ -132,6 +136,12 @@ def main() -> None:
         default=None,
         help="PNG screenshot to send as the IMG modality (optional)",
     )
+    ap.add_argument(
+        "--html",
+        type=Path,
+        default=None,
+        help="HTML file to send as the HTML modality (optional)",
+    )
     args = ap.parse_args()
 
     present, absent = check_trained()
@@ -144,14 +154,16 @@ def main() -> None:
         sys.exit(1)
     print(f"trained checkpoints found: {present}")
     if absent:
-        print(f"absent (will show as 'not trained'): {absent}")
+        print(f"absent (will show as 'unavailable'): {absent}")
 
     screenshot_b64 = None
     if args.screenshot:
         screenshot_b64 = base64.b64encode(args.screenshot.read_bytes()).decode()
 
+    html_text = args.html.read_text(errors="replace") if args.html else None
+
     print(f"calling served detector at {args.server} ...")
-    result = call_predict(args.url, args.server, screenshot_b64)
+    result = call_predict(args.url, args.server, screenshot_b64, html_text)
     draw_frame(result, args.out, args.url)
     print(f"latency_ms_total={result.get('latency_ms_total')}")
 
