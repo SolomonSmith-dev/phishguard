@@ -1,4 +1,4 @@
-.PHONY: setup data clean scrape build-multimodal train-url train-url-v0_2 export-url-onnx train-html train-img train-fusion train-all serve eval eval-v0_1 eval-v0_2 drift test lint format docker docker-up docker-down check-python deploy-home deploy-hf deploy-hf-stage docker-hf smoke-live smoke-fixtures
+.PHONY: setup data clean scrape build-multimodal train-url train-url-v0_2 export-url-onnx train-html train-img train-fusion train-all serve eval eval-v0_1 eval-v0_2 drift test lint format docker docker-up docker-down check-python deploy-home deploy-hf deploy-hf-stage docker-hf smoke-live smoke-fixtures capture-demo
 
 PYTHON := $(shell command -v python3.11 2>/dev/null || command -v python3.12 2>/dev/null || command -v python3.13 2>/dev/null || command -v python3 2>/dev/null)
 VENV := .venv
@@ -51,6 +51,14 @@ train-img:
 
 train-fusion:
 	$(ACTIVATE) && python -m phishguard.training.train_fusion --config configs/fusion.yaml
+
+# Truthful detector demo frame for the README first screen. Runs the served
+# /predict endpoint (playwright/curl-free: httpx). Exits non-zero with a clear
+# message if no detector checkpoints exist. See docs/multimodal-training-status.md.
+capture-demo:
+	$(ACTIVATE) && python scripts/capture_detector_demo.py \
+	  --server http://localhost:8000 \
+	  --out docs/detector_demo.png
 
 train-all: train-url train-html train-img train-fusion
 
