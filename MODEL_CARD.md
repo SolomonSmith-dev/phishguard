@@ -23,7 +23,7 @@ artifacts after their respective `make train-*` targets run.
 ## Out of scope
 
 * High-stakes blocking without human review. The model is calibrated but
-  not perfect. Expect ~3% FPR at threshold 0.7 even on benign Tranco URLs.
+  not perfect. Expect 1.54% FPR at threshold 0.7 even on benign Tranco URLs.
 * Detecting domain-takeover attacks where the URL is on a legitimate domain.
 * Detecting voice/SMS phishing -- this model only sees URLs/HTML/screenshots.
 
