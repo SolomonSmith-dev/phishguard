@@ -43,7 +43,7 @@ dev = [
     "mypy>=1.10",
     "pre-commit>=3.7",
     "ipykernel>=6.29",
-    "jupyterlab>=4.1",
+    "jupyterlab>=4.7.0",
 ]
 # scripts/deploy_hf_space.py (Hugging Face Space upload)
 deploy = [
